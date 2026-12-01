@@ -1,0 +1,41 @@
+
+---
+title: "Mapping Global Higher Education"
+author: "Kristen Padilla"
+format: gfm
+---
+
+## Introduction
+
+Higher education institutions play an important role in economic development, innovation, research, and workforce preparation worldwide.
+
+This project analyzes the World University Directory dataset obtained from Kaggle, which contains information on 10,272 higher education institutions across more than 200 countries.
+
+Using Python, this project explores geographic distribution, institutional naming conventions, and digital presence through data wrangling, exploratory data analysis, and visualization.
+
+## Importing Libraries
+
+```{python}
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+```
+
+## Importing the Dataset
+
+```{python}
+universities = pd.read_csv("world_universities.csv")
+
+universities.head()
+```
+
+## Data Overview
+
+```{python}
+universities.shape
+```
+
+```{python}
+universities.info()
+```

@@ -736,3 +736,248 @@ partners and improve the effectiveness of their outreach databases.
 
 However, domain extensions alone cannot verify institutional legitimacy
 or accreditation.
+
+### Research Question 4: Where are potential technology, engineering, business, and medical institutions concentrated based on their names?
+
+Organizations pursuing international university partnerships may have
+specific academic or research interests. Identifying institutions based
+on potential areas of specialization can help organizations develop more
+targeted and relevant outreach strategies.
+
+This analysis uses text manipulation to identify keywords within
+institutional names associated with technology, engineering, business,
+and medicine.
+
+Institutional names are examined using keyword searches to identify
+potential areas of specialization. Four new Boolean variables are
+created to indicate whether each institution’s name contains keywords
+associated with technology, engineering, business, or medicine.
+
+``` python
+universities["technology"] = universities["name"].str.contains(
+    "technology", case=False, na=False
+)
+
+universities["engineering"] = universities["name"].str.contains(
+    "engineering", case=False, na=False
+)
+
+universities["business"] = universities["name"].str.contains(
+    "business|management|economics", case=False, na=False
+)
+
+universities["medical"] = universities["name"].str.contains(
+    "medical|medicine|health", case=False, na=False
+)
+```
+
+To examine the geographic distribution of potentially specialized
+institutions, the newly created variables are grouped by region. The sum
+of each Boolean variable represents the number of institutions whose
+names contain the corresponding keywords.
+
+``` python
+specialization_summary = (
+    universities.groupby("region")[
+        ["technology", "engineering", "business", "medical"]
+    ].sum()
+)
+
+print(specialization_summary)
+```
+
+              technology  engineering  business  medical
+    region                                              
+    Africa            61            0        13       10
+    Americas          41            3         9       44
+    Asia             396           65       100      199
+    Europe            61           20       142       87
+    Oceania           10            1         2        1
+
+The summarized dataset is transformed from wide format to long format
+using the melt() function. This restructuring prepares the data for
+visualization and allows institutional categories to be compared across
+geographic regions.
+
+``` python
+specialization_long = (
+    specialization_summary.reset_index().melt(
+        id_vars="region",
+        var_name="specialization",
+        value_name="university_count"
+    )
+)
+
+print(specialization_long.head(10))
+```
+
+         region specialization  university_count
+    0    Africa     technology                61
+    1  Americas     technology                41
+    2      Asia     technology               396
+    3    Europe     technology                61
+    4   Oceania     technology                10
+    5    Africa    engineering                 0
+    6  Americas    engineering                 3
+    7      Asia    engineering                65
+    8    Europe    engineering                20
+    9   Oceania    engineering                 1
+
+A grouped bar chart is created to compare the geographic distribution of
+potential institutional specializations. This visualization helps
+identify regions that may be particularly relevant for specialized
+outreach campaigns.
+
+``` python
+plt.figure(figsize=(11, 6))
+
+sns.barplot(
+    data=specialization_long,
+    x="region",
+    y="university_count",
+    hue="specialization",
+    palette="Blues"
+)
+
+plt.title("Potential Institutional Specializations by Region")
+plt.xlabel("Region")
+plt.ylabel("Number of Universities")
+plt.legend(title="Specialization")
+plt.show()
+```
+
+![](readme_files/figure-commonmark/cell-26-output-1.png)
+
+The results reveal substantial differences in potential institutional
+specializations across geographic regions. Asia has the largest number
+of institutions with technology, engineering, and medical-related
+keywords in their names, with approximately 400 technology institutions
+and 200 medical institutions. Europe has the highest representation of
+business-related institutions, with approximately 140 identified
+institutions.
+
+From an international outreach perspective, organizations seeking
+technology, engineering, or medical partnerships could initially
+prioritize Asia, while organizations interested in business-related
+partnerships could focus on Europe. These findings demonstrate the
+importance of tailoring outreach strategies to specific organizational
+objectives rather than relying solely on geographic market size.
+
+However, this analysis identifies potential specializations based on
+institutional names rather than actual academic programs. Therefore, the
+results should serve as a preliminary screening tool for identifying
+potential partners.
+
+### Research Question 5: Which countries should organizations prioritize for international university outreach?
+
+The previous research questions examined geographic distribution,
+institutional domain conventions, and potential academic
+specializations. This final analysis combines these findings to develop
+a preliminary market prioritization framework.
+
+By examining the number of potential institutional partners, recorded
+digital presence, and potential academic specializations within each
+country, organizations can make more informed decisions about
+international outreach.
+
+The dataset is grouped by country, and multiple variables are aggregated
+to create a comprehensive summary of potential outreach markets.
+
+``` python
+outreach_summary = universities.groupby("country").agg(
+    university_count=("name", "count"),
+    average_digital_presence=("digital_presence", "mean"),
+    technology=("technology", "sum"),
+    engineering=("engineering", "sum"),
+    business=("business", "sum"),
+    medical=("medical", "sum")
+).reset_index()
+
+outreach_summary = outreach_summary.sort_values(
+    "university_count", ascending=False
+)
+
+print(outreach_summary.head(10).round(2).to_string(index=False))
+```
+
+               country  university_count  average_digital_presence  technology  engineering  business  medical
+         United States              2353                      2.03          33            3         6       34
+                 Japan               572                      2.00          40            1        12       45
+                 India               477                      2.04         105           33        12       19
+                 China               399                      2.03          56            6        21       38
+               Germany               321                      2.12           2            0        10        0
+    Russian Federation               308                      2.04          15           14        21       24
+                France               294                      2.13           0            0        11        0
+    Korea, Republic of               244                      2.12          15            0         1        0
+             Indonesia               197                      2.00           0            0         1        0
+        United Kingdom               193                      2.12           2            0         6        8
+
+To demonstrate how the analysis can support targeted outreach, the ten
+countries with the largest numbers of institutions containing
+technology-related keywords are identified.
+
+``` python
+technology_markets = outreach_summary.sort_values(
+    "technology", ascending=False
+).head(10)
+
+print(technology_markets[
+    ["country", "university_count", "technology"]
+].to_string(index=False))
+```
+
+               country  university_count  technology
+                 India               477         105
+                 China               399          56
+                 Japan               572          40
+              Pakistan               136          38
+         United States              2353          33
+                  Iran               193          25
+            Bangladesh                83          19
+               Nigeria               115          17
+    Russian Federation               308          15
+    Korea, Republic of               244          15
+
+The results demonstrate that the largest university markets are not
+necessarily the most relevant for specialized outreach. Although the
+United States has the largest number of institutions in the dataset,
+with 2,353 universities, India has the highest number of institutions
+with technology-related names, with 105, followed by China with 56,
+Japan with 40, and Pakistan with 38.
+
+Additionally, average digital presence scores are relatively similar
+across the ten largest university markets, ranging from approximately
+2.00 to 2.13. This suggests that recorded digital presence provides
+limited differentiation among these markets.
+
+These findings highlight the importance of aligning geographic
+priorities with specific organizational objectives. An organization
+seeking general university partnerships could initially prioritize the
+United States, while an organization seeking technology-focused
+partnerships could prioritize India, China, and Japan.
+
+## Business Recommendations
+
+Based on the analytical findings, organizations seeking to develop
+international university partnerships should consider the following
+strategies:
+
+- **General university outreach:** Prioritize the United States, Japan,
+  India, and China because of their large pools of potential
+  institutional partners.
+- **Technology-focused outreach:** Prioritize India, China, Japan, and
+  Pakistan based on the number of institutions with technology-related
+  names.
+- **Specialized partnerships:** Consider Asia for technology,
+  engineering, and medical partnerships, while prioritizing Europe for
+  business-related partnerships.
+- **Institutional identification:** Adapt university search strategies
+  to country-specific domain conventions rather than relying exclusively
+  on `.edu` domains.
+- **Resource allocation:** Develop targeted outreach campaigns based on
+  geographic markets and organizational objectives rather than
+  distributing resources equally across all regions.
+
+These recommendations provide a preliminary framework for identifying
+potential institutional partners and developing a more targeted
+international outreach strategy.

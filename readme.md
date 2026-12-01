@@ -614,32 +614,56 @@ countries use different domain extensions, analyzing these patterns can
 support institutional identification and improve the organization of
 outreach databases.
 
-To examine institutional domain conventions, a new variable is created
-by extracting the domain extension from each university’s primary domain
-using string manipulation.
+To examine institutional domain conventions more accurately, domain
+suffixes are extracted while preserving common academic extensions such
+as edu.au, edu.cn, and ac.uk. This prevents country-specific academic
+domain structures from being reduced to their final country code.
 
 ``` python
 universities["domain_extension"] = (
     universities["primary_domain"]
-    .str.split(".")
-    .str[-1]
+    .str.extract(
+        r"\.((?:edu|ac)\.[a-z]{2}|[a-z]{2,})$",
+        expand=False
+    )
 )
 
-print(universities[["primary_domain", 
+print(universities[["primary_domain",
                     "domain_extension"]].head(10))
 ```
 
                 primary_domain domain_extension
-    0  afghanuniversity.edu.af               af
-    1                au.edu.af               af
-    2              auaf.edu.af               af
-    3              aria.edu.af               af
-    4        badakhshan.edu.af               af
-    5           baghlan.edu.af               af
-    6           bakhtar.edu.af               af
-    7                ba.edu.af               af
-    8                bu.edu.af               af
-    9              bost.edu.af               af
+    0  afghanuniversity.edu.af           edu.af
+    1                au.edu.af           edu.af
+    2              auaf.edu.af           edu.af
+    3              aria.edu.af           edu.af
+    4        badakhshan.edu.af           edu.af
+    5           baghlan.edu.af           edu.af
+    6           bakhtar.edu.af           edu.af
+    7                ba.edu.af           edu.af
+    8                bu.edu.af           edu.af
+    9              bost.edu.af           edu.af
+
+An additional Boolean variable is created to identify institutions using
+common academic domain naming conventions, including country-specific
+variations.
+
+``` python
+universities["academic_domain"] = (
+    universities["primary_domain"].str.contains(
+        r"\.(?:edu|ac)(?:\.[a-z]{2})?$",
+        regex=True,
+        na=False
+    )
+)
+
+print(universities["academic_domain"].value_counts())
+```
+
+    academic_domain
+    True     7152
+    False    3120
+    Name: count, dtype: int64
 
 The frequency of each domain extension is calculated to identify the ten
 most common domain conventions among institutions represented in the
@@ -656,16 +680,16 @@ print(domain_counts)
 ```
 
     domain_extension
-    edu    2557
-    jp      571
-    cn      379
-    in      338
-    de      314
-    ru      291
-    fr      271
-    kr      242
-    tr      193
-    ir      188
+    edu       2557
+    ac.jp      564
+    edu.cn     365
+    de         314
+    fr         271
+    ru         261
+    ac.kr      242
+    ac.in      214
+    edu.tr     193
+    org        185
     Name: count, dtype: int64
 
 A bar chart is created to compare the most frequently used domain
@@ -683,11 +707,12 @@ plt.bar(
 plt.title("Top 10 University Domain Extensions")
 plt.xlabel("Domain Extension")
 plt.ylabel("Number of Universities")
+plt.xticks(rotation=45)
 plt.tight_layout()
 plt.show()
 ```
 
-![](readme_files/figure-commonmark/cell-21-output-1.png)
+![](readme_files/figure-commonmark/cell-22-output-1.png)
 
 To identify differences in domain conventions across major outreach
 markets, the most frequently used domain extension is identified for
@@ -710,32 +735,34 @@ print(country_domains.to_string(index=False))
 
                country domain_extension  count
          United States              edu   2330
-                 Japan               jp    571
-                 China               cn    378
-                 India               in    337
+                 Japan            ac.jp    564
+                 China           edu.cn    364
                Germany               de    314
-    Russian Federation               ru    290
                 France               fr    268
-    Korea, Republic of               kr    242
-             Indonesia               id    184
-        United Kingdom               uk    181
+    Russian Federation               ru    260
+    Korea, Republic of            ac.kr    242
+                 India            ac.in    214
+             Indonesia            ac.id    183
+        United Kingdom            ac.uk    176
 
-The results indicate that `.edu` is the most common domain extension
-represented in the dataset, largely driven by institutions in the United
-States. Of the 2,353 institutions located in the United States, 2,330
-use the `.edu` extension. Other countries predominantly use
-country-specific domain extensions, such as `.jp` in Japan, `.cn` in
-China, `.de` in Germany, and `.fr` in France.
+The results indicate that the standalone `.edu` domain is the most
+common domain suffix represented in the dataset, with approximately
+2,550 institutions. However, several country-specific academic domain
+conventions are also widely represented, including `.ac.jp` in Japan,
+`.edu.cn` in China, `.ac.kr` in South Korea, `.ac.in` in India, and
+`.edu.tr` in Türkiye.
 
-From an international outreach perspective, these findings suggest that
-organizations should adapt their institutional search strategies to
-different geographic markets rather than relying exclusively on `.edu`
-domains. Incorporating country-specific domain extensions could help
-organizations identify a broader range of potential institutional
-partners and improve the effectiveness of their outreach databases.
+These findings demonstrate that academic institutions do not follow a
+single global domain naming convention. Organizations relying
+exclusively on the standalone `.edu` extension when searching for
+potential university partners could overlook a substantial number of
+international institutions.
 
-However, domain extensions alone cannot verify institutional legitimacy
-or accreditation.
+Therefore, organizations should incorporate country-specific academic
+domain conventions into their institutional search strategies. However,
+domain suffixes should be used as a supplementary identification tool
+rather than a definitive indicator of institutional legitimacy or
+accreditation.
 
 ### Research Question 4: Where are potential technology, engineering, business, and medical institutions concentrated based on their names?
 
@@ -846,7 +873,7 @@ plt.legend(title="Specialization")
 plt.show()
 ```
 
-![](readme_files/figure-commonmark/cell-26-output-1.png)
+![](readme_files/figure-commonmark/cell-27-output-1.png)
 
 The results reveal substantial differences in potential institutional
 specializations across geographic regions. Asia has the largest number
@@ -971,9 +998,10 @@ strategies:
 - **Specialized partnerships:** Consider Asia for technology,
   engineering, and medical partnerships, while prioritizing Europe for
   business-related partnerships.
-- **Institutional identification:** Adapt university search strategies
-  to country-specific domain conventions rather than relying exclusively
-  on `.edu` domains.
+- **Institutional identification:** Incorporate international academic
+  domain conventions, such as `.ac.jp`, `.edu.cn`, and `.ac.in`, into
+  university search strategies rather than relying exclusively on the
+  standalone `.edu` extension.
 - **Resource allocation:** Develop targeted outreach campaigns based on
   geographic markets and organizational objectives rather than
   distributing resources equally across all regions.

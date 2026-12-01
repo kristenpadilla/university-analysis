@@ -1,20 +1,52 @@
-# Mapping Global Higher Education
+# Mapping Global Higher Education: A Data-Driven Strategy for International University Outreach
 Kristen Padilla
 
 ## Introduction
 
-Higher education institutions play an important role in economic
-development, innovation, research, and workforce preparation worldwide.
+As higher education becomes increasingly interconnected, universities,
+research organizations, and educational technology companies seek to
+expand their international partnerships. However, identifying potential
+institutional partners across thousands of universities worldwide can be
+a challenging and time-consuming process. Organizations with limited
+resources must determine which geographic markets to prioritize and how
+to efficiently identify institutions that align with their objectives.
 
 This project analyzes the World University Directory dataset obtained
 from Kaggle, which contains information on 10,272 higher education
-institutions across more than 200 countries.
+institutions across more than 200 countries. The dataset includes
+institutional names, geographic locations, website domains, and other
+institutional characteristics.
 
-Using Python, this project explores geographic distribution,
-institutional naming conventions, and digital presence through data
-wrangling, exploratory data analysis, and visualization.
+Using Python, this project applies data cleaning, data transformation,
+feature engineering, and exploratory data analysis to examine geographic
+distribution, institutional domain conventions, and potential areas of
+academic specialization.
+
+The primary objective is to develop a data-driven international
+university outreach strategy that helps organizations identify potential
+institutional partners, prioritize geographic markets, and allocate
+outreach resources more effectively.
+
+### Research Questions
+
+1.  Which countries offer the largest pools of potential university
+    partners?
+2.  Which geographic regions and subregions should be considered for
+    international outreach?
+3.  How do institutional website domain conventions vary across
+    countries?
+4.  Where are potential technology, engineering, business, and medical
+    institutions concentrated based on their names?
+5.  Which geographic markets should organizations prioritize for
+    international university outreach based on the analytical findings?
 
 ## Importing Libraries
+
+The following Python libraries are imported to support the data
+analysis. Pandas is used for data manipulation, cleaning, and
+transformation, while NumPy supports numerical operations. Matplotlib
+and Seaborn are used to create visualizations that help identify and
+communicate patterns within the dataset.
 
 ``` python
 import pandas as pd
@@ -62,6 +94,11 @@ universities.shape
 
     (10272, 17)
 
+The dataset contains 10,272 observations and 17 variables. Each
+observation represents a higher education institution, while the
+variables describe its geographic location, institutional
+characteristics, website information, and naming features.
+
 ``` python
 universities.info()
 ```
@@ -90,3 +127,612 @@ universities.info()
      16  is_duplicate_name         10272 non-null  bool 
     dtypes: bool(2), int64(5), str(10)
     memory usage: 1.2 MB
+
+The dataset contains 10 string variables, five integer variables, and
+two Boolean variables. Most variables are complete, with missing values
+appearing only in the `alpha_two_code` and `state_province` columns.
+These missing values will be examined further during the data cleaning
+process.
+
+## Data Cleaning
+
+Before conducting exploratory data analysis, the dataset must be
+evaluated for missing values, duplicate observations, and potential
+inconsistencies. This process helps ensure that the data is appropriate
+for the subsequent analysis.
+
+### Missing Values
+
+The following code identifies the number of missing values in each
+column and calculates the percentage of missing observations.
+
+``` python
+missing_values = pd.DataFrame({
+    "Missing Count": universities.isna().sum(),
+    "Missing Percentage": universities.isna().mean() * 100
+})
+
+missing_values = missing_values.sort_values(
+    "Missing Percentage", ascending=False
+)
+
+print(missing_values.round(2))
+```
+
+                              Missing Count  Missing Percentage
+    state_province                     8898               86.62
+    alpha_two_code                        5                0.05
+    name                                  0                0.00
+    region                                0                0.00
+    country_university_count              0                0.00
+    has_state                             0                0.00
+    name_word_count                       0                0.00
+    name_length                           0                0.00
+    subregion                             0                0.00
+    n_web_pages                           0                0.00
+    web_pages                             0                0.00
+    country                               0                0.00
+    primary_website                       0                0.00
+    domains                               0                0.00
+    n_domains                             0                0.00
+    primary_domain                        0                0.00
+    is_duplicate_name                     0                0.00
+
+The results show that only two of the 17 variables contain missing
+values. The `state_province` variable contains 8,898 missing values,
+representing 86.62% of the dataset. The `alpha_two_code` variable
+contains five missing values, representing 0.05% of the dataset.
+
+Since state and province information is not consistently recorded across
+countries, removing these observations would result in a substantial
+loss of data. Therefore, these observations will be retained. The
+missing country codes will be examined further to determine whether they
+can be recovered using the available country information.
+
+### Investigating Missing Country Codes
+
+To better understand the missing country codes, the dataset is filtered
+to identify the institutions and countries associated with missing
+values in the `alpha_two_code` column.
+
+``` python
+missing_codes = universities[
+    universities["alpha_two_code"].isna()
+]
+
+print(missing_codes[["name", "country", "alpha_two_code"]])
+```
+
+                                            name  country alpha_two_code
+    5308                Ilsa Independent College  Namibia            NaN
+    5309     Institute of Information Technology  Namibia            NaN
+    5310  International University of Management  Namibia            NaN
+    5311                  Polytechnic of Namibia  Namibia            NaN
+    5312                   University of Namibia  Namibia            NaN
+
+The results reveal that all five missing country codes correspond to
+institutions located in Namibia. Namibia’s official two-letter country
+code is “NA,” which pandas interprets as a missing value by default when
+importing CSV files. This suggests that the missing values may be the
+result of a data import issue rather than incomplete information in the
+original dataset. Since the country names are available, the missing
+country codes can be corrected without removing any observations.
+
+### Correcting Missing Country Codes
+
+The `loc` function is used to replace missing country codes for
+institutions located in Namibia with the appropriate country code, “NA.”
+
+``` python
+universities.loc[
+    (universities["country"] == "Namibia") &
+    (universities["alpha_two_code"].isna()),
+    "alpha_two_code"
+] = "NA"
+```
+
+### Verifying Country Code Corrections
+
+After correcting the missing country codes, the number of remaining
+missing values in the column is calculated to verify that the correction
+was successful.
+
+``` python
+print("Remaining missing country codes:",
+      universities["alpha_two_code"].isna().sum())
+```
+
+    Remaining missing country codes: 0
+
+After correcting the country codes for Namibia, no missing values remain
+in the `alpha_two_code` column. This correction improves the
+completeness of the dataset while preserving all 10,272 original
+observations. Missing values in the `state_province` column will be
+retained because they are not essential to the primary research
+questions.
+
+### Duplicate Observations
+
+Duplicate observations can distort the results of an analysis by
+counting the same institution more than once. The duplicated() function
+is used to identify completely identical rows within the dataset.
+
+``` python
+duplicate_count = universities.duplicated().sum()
+
+print("Number of duplicate rows:", duplicate_count)
+```
+
+    Number of duplicate rows: 0
+
+The results indicate that there are no completely identical rows within
+the dataset. Therefore, no observations need to be removed during this
+stage of the data cleaning process.
+
+### Standardizing Text Variables
+
+Text variables are standardized by removing unnecessary leading and
+trailing whitespace. Institutional domains are also converted to
+lowercase to ensure consistency when analyzing website naming patterns.
+
+``` python
+text_columns = ["name", "country", "region",
+                "subregion", "primary_domain"]
+
+for column in text_columns:
+    universities[column] = universities[column].str.strip()
+
+universities["primary_domain"] = (
+    universities["primary_domain"].str.lower()
+)
+
+print(universities[text_columns].head().to_string())
+```
+
+                                     name      country region      subregion           primary_domain
+    0                   Afghan University  Afghanistan   Asia  Southern Asia  afghanuniversity.edu.af
+    1                Al-Birony University  Afghanistan   Asia  Southern Asia                au.edu.af
+    2  American University of Afghanistan  Afghanistan   Asia  Southern Asia              auaf.edu.af
+    3  Aria Institute of Higher Education  Afghanistan   Asia  Southern Asia              aria.edu.af
+    4               Badakhshan University  Afghanistan   Asia  Southern Asia        badakhshan.edu.af
+
+The data cleaning process identified and corrected missing country
+codes, examined duplicate observations, and standardized text variables.
+No completely identical rows were identified, and all 10,272 original
+observations were retained. Missing state and province information was
+preserved because it is not essential to the primary research questions.
+
+These steps improve the consistency and completeness of the dataset and
+prepare it for further transformation and exploratory analysis.
+
+## Data Transformation
+
+To support further analysis, additional variables are created using
+existing information within the dataset. These transformations allow for
+more detailed comparisons across institutions, countries, and geographic
+regions.
+
+### Digital Presence
+
+A digital presence variable is created by combining the number of
+institutional domains and listed web pages. This variable provides a
+simple measure of the digital footprint recorded for each institution.
+
+``` python
+universities["digital_presence"] = (
+    universities["n_domains"] +
+    universities["n_web_pages"]
+)
+
+print(universities[["name", "n_domains",
+                    "n_web_pages",
+                    "digital_presence"]].head().to_string())
+```
+
+                                     name  n_domains  n_web_pages  digital_presence
+    0                   Afghan University          1            1                 2
+    1                Al-Birony University          1            1                 2
+    2  American University of Afghanistan          1            1                 2
+    3  Aria Institute of Higher Education          1            1                 2
+    4               Badakhshan University          1            1                 2
+
+The newly created `digital_presence` variable combines the number of
+institutional domains and listed web pages into a single numerical
+measure. In the first five observations, each institution has one domain
+and one listed web page, resulting in a digital presence score of two.
+This variable will be used in subsequent research questions to compare
+the recorded digital presence of universities across countries and
+geographic regions.
+
+## Exploratory Data Analysis
+
+### Research Question 1: Which countries have the largest number of universities represented in the dataset?
+
+Understanding the geographic distribution of higher education
+institutions provides insight into how universities are represented
+across different countries. Identifying countries with the largest
+number of institutions also helps establish a foundation for further
+comparisons of geographic distribution and institutional
+characteristics.
+
+To answer this question, the dataset is grouped by country, and the
+number of institutions in each country is calculated. The results are
+sorted in descending order to identify the top 15 countries.
+
+``` python
+country_counts = (
+    universities.groupby("country")
+    .size()
+    .sort_values(ascending=False)
+    .head(15)
+)
+
+print(country_counts)
+```
+
+    country
+    United States         2353
+    Japan                  572
+    India                  477
+    China                  399
+    Germany                321
+    Russian Federation     308
+    France                 294
+    Korea, Republic of     244
+    Indonesia              197
+    United Kingdom         193
+    Iran                   193
+    Turkiye                188
+    Brazil                 187
+    Mexico                 166
+    Canada                 159
+    dtype: int64
+
+The results indicate that the United States has the largest number of
+higher education institutions represented in the dataset, with 2,353
+universities. Japan ranks second with 572 institutions, followed by
+India with 477 and China with 399. The United States has more than four
+times the number of institutions represented in Japan, highlighting a
+substantial difference in geographic representation. However, this
+disparity may also reflect differences in data collection and coverage
+rather than the actual distribution of universities worldwide.
+
+To better illustrate the differences between countries, a horizontal bar
+chart is created to compare the 15 countries with the largest number of
+institutions represented in the dataset.
+
+``` python
+plt.figure(figsize=(10, 7))
+
+ax = country_counts.sort_values().plot(
+    kind="barh",
+    color="#0C2340"
+)
+
+ax.bar_label(ax.containers[0], padding=5)
+
+plt.title("Top 15 Countries by Number of Universities",
+          fontsize=15, fontweight="bold")
+
+plt.xlabel("Number of Universities")
+plt.ylabel("Country")
+plt.xlim(0, country_counts.max() * 1.15)
+plt.tight_layout()
+plt.show()
+```
+
+![](readme_files/figure-commonmark/cell-14-output-1.png)
+
+### Research Question 2: How are universities distributed across geographic regions and subregions?
+
+While the previous research question examined the distribution of
+universities across individual countries, this question focuses on
+broader geographic patterns. Examining regional and subregional
+distributions provides a better understanding of the geographic
+concentration of higher education institutions represented in the
+dataset.
+
+The analysis compares the number and percentage of institutions across
+geographic regions and identifies which subregions have the greatest
+representation.
+
+To identify potential regional markets for international university
+outreach, the dataset is grouped by geographic region. The total number
+of institutions and their percentage of the overall dataset are
+calculated to compare regional representation.
+
+``` python
+region_summary = (
+    universities.groupby("region")
+    .size()
+    .reset_index(name="university_count")
+)
+
+region_summary["percentage"] = (
+    region_summary["university_count"] / len(universities)
+) * 100
+
+region_summary = region_summary.sort_values(
+    "university_count", ascending=False
+)
+
+print(region_summary.round(2).to_string(index=False))
+```
+
+      region  university_count  percentage
+    Americas              3573       34.78
+        Asia              3571       34.76
+      Europe              2413       23.49
+      Africa               630        6.13
+     Oceania                85        0.83
+
+To better understand the geographic distribution of universities, a bar
+chart is created to compare the number of institutions across regions.
+This visualization helps identify which geographic markets have the
+largest pools of potential institutional partners.
+
+``` python
+plt.figure(figsize=(10, 5))
+
+plt.bar(
+    region_summary["region"],
+    region_summary["university_count"],
+    color="#0C2340"
+)
+
+plt.title("Distribution of Universities by Region")
+plt.xlabel("Region")
+plt.ylabel("Number of Universities")
+plt.xticks(rotation=45)
+plt.tight_layout()
+plt.show()
+```
+
+![](readme_files/figure-commonmark/cell-16-output-1.png)
+
+The results indicate that the Americas and Asia have the largest number
+of higher education institutions represented in the dataset, with
+approximately 3,500 institutions each. Europe follows with approximately
+2,400 institutions, while Africa and Oceania have substantially lower
+representation.
+
+From an international outreach perspective, the Americas, Asia, and
+Europe offer the largest pools of potential institutional partners.
+Organizations with limited outreach resources could initially prioritize
+these regions to reach a larger number of institutions. However, the
+lower representation of Africa and Oceania may reflect limitations in
+dataset coverage rather than a lack of partnership opportunities.
+
+These findings provide a preliminary foundation for developing a
+regional outreach strategy.
+
+#### Subregional Distribution
+
+To develop a more targeted international outreach strategy, the analysis
+is expanded to examine geographic subregions. Grouping institutions by
+both region and subregion allows organizations to identify more specific
+geographic markets with large pools of potential institutional partners.
+
+``` python
+subregion_summary = (
+    universities.groupby(["region", "subregion"])
+    .size()
+    .reset_index(name="university_count")
+    .sort_values("university_count", ascending=False)
+)
+
+print(subregion_summary.to_string(index=False))
+```
+
+      region                 subregion  university_count
+    Americas             North America              2680
+        Asia              Eastern Asia              1332
+        Asia             Southern Asia               975
+      Europe            Western Europe               793
+    Americas             South America               681
+        Asia        South-Eastern Asia               643
+        Asia              Western Asia               552
+      Europe            Eastern Europe               429
+      Europe           Northern Europe               413
+      Europe           Southern Europe               315
+      Europe            Central Europe               291
+      Africa            Eastern Africa               198
+      Africa            Western Africa               181
+      Europe          Southeast Europe               172
+      Africa           Northern Africa               171
+    Americas           Central America               116
+    Americas                 Caribbean                96
+     Oceania Australia and New Zealand                71
+        Asia              Central Asia                69
+      Africa           Southern Africa                45
+      Africa             Middle Africa                35
+     Oceania                 Melanesia                10
+     Oceania                 Polynesia                 3
+     Oceania                Micronesia                 1
+
+The subregional analysis reveals that North America has the largest
+number of institutions represented in the dataset, followed by Eastern
+Asia, Southern Asia, Western Europe, and South America.
+
+From an international outreach perspective, these subregions provide
+large pools of potential institutional partners. Rather than targeting
+entire continents, organizations could develop more focused outreach
+campaigns for specific subregions. This approach could support more
+efficient resource allocation and allow organizations to tailor their
+outreach strategies to different geographic markets.
+
+To visualize the differences in subregional representation, a horizontal
+bar chart is created to compare the ten subregions with the largest
+number of institutions.
+
+``` python
+top_subregions = subregion_summary.head(10)
+
+plt.figure(figsize=(10, 6))
+
+plt.barh(
+    top_subregions["subregion"],
+    top_subregions["university_count"],
+    color="#0C2340"
+)
+
+plt.gca().invert_yaxis()
+plt.title("Top 10 Subregions by University Count")
+plt.xlabel("Number of Universities")
+plt.ylabel("Subregion")
+plt.tight_layout()
+plt.show()
+```
+
+![](readme_files/figure-commonmark/cell-18-output-1.png)
+
+The visualization reveals a substantial difference in institutional
+representation across geographic subregions. North America has the
+largest number of institutions, with approximately 2,680 universities,
+followed by Eastern Asia with approximately 1,330 and Southern Asia with
+approximately 980. Western Europe and South America also have
+considerable representation within the dataset.
+
+From an international outreach perspective, these findings suggest that
+North America, Eastern Asia, and Southern Asia could serve as initial
+priority markets because of their large pools of potential institutional
+partners. Organizations could develop targeted regional campaigns rather
+than distributing outreach resources equally across all geographic
+areas.
+
+However, differences in institutional representation may also reflect
+geographic coverage bias within the dataset. Therefore, university
+counts should be considered alongside other institutional
+characteristics when determining outreach priorities.
+
+### Research Question 3: How do institutional website domain conventions vary across countries?
+
+Understanding institutional domain conventions can help organizations
+identify potential university partners and develop more efficient
+international outreach strategies. Since universities across different
+countries use different domain extensions, analyzing these patterns can
+support institutional identification and improve the organization of
+outreach databases.
+
+To examine institutional domain conventions, a new variable is created
+by extracting the domain extension from each university’s primary domain
+using string manipulation.
+
+``` python
+universities["domain_extension"] = (
+    universities["primary_domain"]
+    .str.split(".")
+    .str[-1]
+)
+
+print(universities[["primary_domain", 
+                    "domain_extension"]].head(10))
+```
+
+                primary_domain domain_extension
+    0  afghanuniversity.edu.af               af
+    1                au.edu.af               af
+    2              auaf.edu.af               af
+    3              aria.edu.af               af
+    4        badakhshan.edu.af               af
+    5           baghlan.edu.af               af
+    6           bakhtar.edu.af               af
+    7                ba.edu.af               af
+    8                bu.edu.af               af
+    9              bost.edu.af               af
+
+The frequency of each domain extension is calculated to identify the ten
+most common domain conventions among institutions represented in the
+dataset.
+
+``` python
+domain_counts = (
+    universities["domain_extension"]
+    .value_counts()
+    .head(10)
+)
+
+print(domain_counts)
+```
+
+    domain_extension
+    edu    2557
+    jp      571
+    cn      379
+    in      338
+    de      314
+    ru      291
+    fr      271
+    kr      242
+    tr      193
+    ir      188
+    Name: count, dtype: int64
+
+A bar chart is created to compare the most frequently used domain
+extensions among higher education institutions.
+
+``` python
+plt.figure(figsize=(10, 5))
+
+plt.bar(
+    domain_counts.index,
+    domain_counts.values,
+    color="#0C2340"
+)
+
+plt.title("Top 10 University Domain Extensions")
+plt.xlabel("Domain Extension")
+plt.ylabel("Number of Universities")
+plt.tight_layout()
+plt.show()
+```
+
+![](readme_files/figure-commonmark/cell-21-output-1.png)
+
+To identify differences in domain conventions across major outreach
+markets, the most frequently used domain extension is identified for
+each of the ten countries with the largest number of universities.
+
+``` python
+country_domains = (
+    universities[
+        universities["country"].isin(country_counts.head(10).index)
+    ]
+    .groupby(["country", "domain_extension"])
+    .size()
+    .reset_index(name="count")
+    .sort_values("count", ascending=False)
+    .drop_duplicates(subset="country")
+)
+
+print(country_domains.to_string(index=False))
+```
+
+               country domain_extension  count
+         United States              edu   2330
+                 Japan               jp    571
+                 China               cn    378
+                 India               in    337
+               Germany               de    314
+    Russian Federation               ru    290
+                France               fr    268
+    Korea, Republic of               kr    242
+             Indonesia               id    184
+        United Kingdom               uk    181
+
+The results indicate that `.edu` is the most common domain extension
+represented in the dataset, largely driven by institutions in the United
+States. Of the 2,353 institutions located in the United States, 2,330
+use the `.edu` extension. Other countries predominantly use
+country-specific domain extensions, such as `.jp` in Japan, `.cn` in
+China, `.de` in Germany, and `.fr` in France.
+
+From an international outreach perspective, these findings suggest that
+organizations should adapt their institutional search strategies to
+different geographic markets rather than relying exclusively on `.edu`
+domains. Incorporating country-specific domain extensions could help
+organizations identify a broader range of potential institutional
+partners and improve the effectiveness of their outreach databases.
+
+However, domain extensions alone cannot verify institutional legitimacy
+or accreditation.
